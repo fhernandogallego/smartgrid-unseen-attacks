@@ -1,0 +1,8 @@
+data/
+results/
+analysis/
+__pycache__/
+*.parquet
+*.7z
+*.arff
+.DS_Store
