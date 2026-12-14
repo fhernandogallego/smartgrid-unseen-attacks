@@ -52,6 +52,7 @@ Set `DATA_DIR` to store the data elsewhere and `NJOBS` to limit the number of th
 | `10_tud_prepare.py` | TU Delft data: 100 ms windows with physical and host features, labels and run metadata; leaky variables (fault command, process priority, timestamps, run length) are excluded |
 | `11_tud_experiments.py` | TU Delft data: the experiments of `03_experiments.py` with folds by run and the four attack families |
 | `12_tud_analyze.py` | TU Delft data: summary tables (split, LOFO, detection during and outside faults, AUROC) |
+| `13_tud_rules.py` | TU Delft data: baseline rule without learning (protection operation without overcurrent) |
 
 Code comments are in Spanish.
 

@@ -61,6 +61,7 @@ case "$MODE" in
       python 11_tud_experiments.py --data "$TUD_PROC" --exp lofo  --features "$FEATS" --out "$OUT" --n-jobs "$NJOBS"
     done
     python 12_tud_analyze.py --results "$OUT" --out analysis/tud
+    python 13_tud_rules.py --data "$TUD_PROC" --out analysis/tud
     ;;
   *)
     echo "Unknown mode: $MODE (use prepare, experiments, timing or tud)"; exit 1 ;;
