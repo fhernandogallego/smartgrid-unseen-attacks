@@ -34,7 +34,7 @@ python 04_analyze.py --results results --out analysis --latex analysis/tables
 python 05_figures.py --results results --out analysis/figures
 ```
 
-Set `DATA_DIR` to store the data elsewhere and `NJOBS` to limit the number of threads. The `tud` mode needs `bsdtar` (libarchive) to extract the RAR archive and about 4.5 GB of free disk space.
+Set `DATA_DIR` to store the data elsewhere and `NJOBS` to limit the number of threads. The `tud` mode needs `bsdtar` (libarchive) to extract the RAR archive and about 10 GB of free disk space.
 
 ## Scripts
 
@@ -54,6 +54,7 @@ Set `DATA_DIR` to store the data elsewhere and `NJOBS` to limit the number of th
 | `11_tud_experiments.py` | TU Delft data: the experiments of `03_experiments.py` with folds by run and the four attack families |
 | `12_tud_analyze.py` | TU Delft data: summary tables (split, LOFO, detection during and outside faults, AUROC) |
 | `13_tud_rules.py` | TU Delft data: baseline rule without learning (protection operation without overcurrent) |
+| `14_tud_network.py` | TU Delft data: network features per window from the vIED-side capture (SV and GOOSE sequence consistency, ARP, ICMP, SYN); variables that identify the recording are excluded |
 
 Code comments are in Spanish.
 

@@ -23,11 +23,12 @@ NAMES = {"logreg": "LogReg", "mlp": "MLP", "rf": "RF", "extratrees": "ExtraTrees
          "xgb": "XGBoost", "pca": "PCA", "mahalanobis": "Mahalanobis", "iforest": "IForest", "lof": "LOF",
          "ocsvm": "OC-SVM", "autoencoder": "Autoencoder"}
 FEATS = {"pmu": "Physical", "all": "Physical + host"}
+FEATS_NET = {"net": "Network", "allnet": "Physical + host + network"}   # 14_tud_network.py
 
 
 def load(results, exp):
     rows = []
-    for f in ("pmu", "all"):
+    for f in list(FEATS) + list(FEATS_NET):
         p = Path(results) / f"tud_{exp}_{f}.jsonl"
         if p.exists():
             rows += [json.loads(line) for line in p.read_text().splitlines() if line.strip()]
@@ -56,6 +57,7 @@ def main():
     sp = load(args.results, "split")
     if not sp.empty:
         sp["protocol"] = np.where(sp["scheme"] == "random", "random", "by_run")
+        sp = sp[sp["features"].isin(FEATS)]
         t = sp.groupby(["features", "model", "protocol"])["f1_macro"].agg(["mean", "std", "count"]).reset_index()
         t.to_csv(out / "tud_split.csv", index=False)
         lines = [r"\begin{tabular}{lcccc}", r"\toprule",
@@ -93,7 +95,15 @@ def main():
     lt = pd.DataFrame(rows)
     lt.to_csv(out / "tud_lofo.csv", index=False)
 
-    # tabla: detección de la familia no vista por modelo (filas) y familia (columnas), con FP natural / normal
+    write_lofo_table(lt, FEATS, out / "t_tud_lofo.tex")
+    if set(FEATS_NET) & set(lt["features"]):
+        write_lofo_table(lt, FEATS_NET, out / "t_tud_lofo_net.tex")
+    _rest(lo, lt, out)
+
+
+def write_lofo_table(lt, feats, path):
+    """Detección de la familia no vista por modelo (filas) y familia (columnas), con FP natural / normal."""
+    feats = {f: n for f, n in feats.items() if f in set(lt["features"])}
     ncol = 3 + len(FAMILIES)
     lines = [r"\begin{tabular}{l" + "c" * len(FAMILIES) + "cc}", r"\toprule",
              rf" & \multicolumn{{{len(FAMILIES)}}}{{c}}{{\textbf{{Detection of the unseen family}}}} & "
@@ -101,8 +111,8 @@ def main():
              r"\textbf{Detector} & " + " & ".join(rf"\textbf{{{SHORT[f]}}}" for f in FAMILIES)
              + r" & \textbf{Natural} & \textbf{Normal} \\"]
     hybrids = ["rf+mahalanobis", "lgbm+mahalanobis"]
-    for f in FEATS:
-        lines += [r"\midrule", rf"\multicolumn{{{ncol}}}{{l}}{{\emph{{{FEATS[f]} features}}}} \\", r"\midrule"]
+    for f in feats:
+        lines += [r"\midrule", rf"\multicolumn{{{ncol}}}{{l}}{{\emph{{{feats[f]} features}}}} \\", r"\midrule"]
         blocks = (("supervised", [m for m in NAMES if m in exp_sup(lt)]),
                   ("one-class", [m for m in NAMES if m in set(lt.loc[lt["kind"] == "one-class", "model"])]),
                   ("supervised", hybrids))
@@ -119,8 +129,10 @@ def main():
                 lines.append(rf"\cmidrule{{1-{ncol}}}")
     lines.append(r"\bottomrule")
     lines.append(r"\end{tabular}")
-    (out / "t_tud_lofo.tex").write_text("\n".join(lines) + "\n")
+    path.write_text("\n".join(lines) + "\n")
 
+
+def _rest(lo, lt, out):
     # ---- durante una falta frente a fuera de ella
     fr = []
     for _, r in lo[~lo["model"].str.contains(r"\+")].iterrows():

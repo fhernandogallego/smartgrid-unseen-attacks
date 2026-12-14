@@ -351,8 +351,8 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--data", required=True, help="carpeta con data.parquet y meta.json")
     ap.add_argument("--exp", required=True, choices=["split", "lofo"])
-    ap.add_argument("--features", default="all", choices=["all", "pmu"],
-                    help="all = PMU + registros; pmu = solo medidas físicas")
+    ap.add_argument("--features", default="all", choices=["all", "pmu", "net", "allnet"],
+                    help="all = PMU + registros; pmu = solo medidas físicas; net y allnet = solo red y todo + red (TU Delft, salida de 14_tud_network.py)")
     ap.add_argument("--out", default="results")
     ap.add_argument("--seeds", type=int, nargs="+", default=[0, 1, 2])
     ap.add_argument("--models", nargs="+", default=None, help="subconjunto de modelos")
@@ -363,7 +363,10 @@ def main():
     data = Path(args.data)
     df = pd.read_parquet(data / "data.parquet")
     meta = json.loads((data / "meta.json").read_text())
-    feats = meta["features"] if args.features == "all" else meta["pmu_features"]
+    feats = {"all": meta["features"], "pmu": meta["pmu_features"],
+             "net": meta.get("net_features"), "allnet": meta["features"] + meta.get("net_features", [])}[args.features]
+    if not feats or (args.features == "allnet" and "net_features" not in meta):
+        raise SystemExit("--features net/allnet necesita la salida de 14_tud_network.py")
     out = Path(args.out)
     out.mkdir(parents=True, exist_ok=True)
     writer = Writer(out / f"{args.exp}_{args.features}.jsonl", args.features)

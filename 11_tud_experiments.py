@@ -10,7 +10,8 @@ Reutiliza los modelos, el protocolo y las métricas de 03_experiments.py; solo c
     entrenamiento = los otros tres; la partición «random» del experimento split mezcla ventanas
     vecinas de la misma ejecución entre entrenamiento y test (la fuga que se quiere medir);
   * además de las métricas de siempre, la detección de cada familia durante una falta y fuera de ella.
---features pmu = solo variables físicas (RTDS); all = físicas + recursos del vIED.
+--features pmu = solo variables físicas (RTDS); all = físicas + recursos del vIED; net = solo red y
+allnet = físicas + recursos + red (las dos últimas con --data = salida de 14_tud_network.py).
 Escribe <out>/tud_<exp>_<features>.jsonl.
 """
 import importlib.util

@@ -51,15 +51,19 @@ case "$MODE" in
     python -c "import hashlib, sys; h = hashlib.md5(open(sys.argv[1], 'rb').read()).hexdigest(); sys.exit(0 if h == '1b55cedac6800b6bc8eb1a1debea5e63' else 'MD5 mismatch: ' + h)" "$RAR"
     if [ ! -d "$TUD_RAW/2026_10_19_CPPS_Dataset_CyberSec_DigitalSubstation_TUD" ]; then
       command -v bsdtar >/dev/null || { echo "bsdtar not found (install libarchive, e.g. conda install -c conda-forge libarchive)"; exit 1; }
-      # CSV files of all runs and only the captures of the network attacks (used to time the attacks)
-      bsdtar -xf "$RAR" -C "$TUD_RAW" --include "*.csv" --include "*.md" \
-        --include "*GOOSE Injection*.pcapng" --include "*SV Injection*.pcapng" --include "*Reconnaissance*.pcapng"
+      # CSV files and network captures of all runs
+      bsdtar -xf "$RAR" -C "$TUD_RAW" --include "*.csv" --include "*.md" --include "*.pcapng"
     fi
     python 00_environment.py --out "$OUT/environment_tud.json"
     python 10_tud_prepare.py --raw "$TUD_RAW" --out "$TUD_PROC"
     for FEATS in pmu all; do
       python 11_tud_experiments.py --data "$TUD_PROC" --exp split --features "$FEATS" --out "$OUT" --n-jobs "$NJOBS"
       python 11_tud_experiments.py --data "$TUD_PROC" --exp lofo  --features "$FEATS" --out "$OUT" --n-jobs "$NJOBS"
+    done
+    python 12_tud_analyze.py --results "$OUT" --out analysis/tud
+    python 14_tud_network.py --raw "$TUD_RAW" --data "$TUD_PROC" --out "$TUD_PROC"_net --n-jobs "$NJOBS"
+    for FEATS in net allnet; do
+      python 11_tud_experiments.py --data "$TUD_PROC"_net --exp lofo --features "$FEATS" --out "$OUT" --n-jobs "$NJOBS"
     done
     python 12_tud_analyze.py --results "$OUT" --out analysis/tud
     python 13_tud_rules.py --data "$TUD_PROC" --out analysis/tud
