@@ -4,12 +4,17 @@
     python 04_analyze.py --results results_v2 --out analisis --latex manuscrito/tablas
 
 Escribe analisis/tablas.md (media ± desviación sobre semillas y folds) y los CSV de cada tabla.
+Los intervalos de confianza (IC95) toman el fold como unidad: se promedian las tres semillas de cada fold y se
+aplica la t de Student con n_folds - 1 grados de libertad, porque las semillas no son muestras independientes
+de los datos.
 """
 import argparse
 import json
 from pathlib import Path
 
+import numpy as np
 import pandas as pd
+from scipy import stats
 
 FAMILIES = ["data_injection", "command_injection", "relay_setting_change"]
 SHORT = {"data_injection": "DI", "command_injection": "CI", "relay_setting_change": "RS"}
@@ -37,6 +42,18 @@ def ms(g, cols, digits=3):
         out[c] = [f"{a:.{digits}f} ± {b:.{digits}f}" if pd.notna(a) else "—"
                   for a, b in zip(m[c], s[c].fillna(0))]
     return out
+
+
+def ci95(df, value, by="scheme"):
+    """Media e IC95 de `value` tomando el fold como unidad (media de semillas dentro de cada fold)."""
+    x = df.groupby(by)[value].mean().to_numpy(dtype=float)
+    h = stats.t.ppf(0.975, len(x) - 1) * x.std(ddof=1) / np.sqrt(len(x))
+    return x.mean(), x.mean() - h, x.mean() + h
+
+
+def fmt_ci(m, lo, hi):
+    sg = lambda v: "0.00" if abs(v) < 0.005 else ("$-$" if v < 0 else "$+$") + f"{abs(v):.2f}"
+    return f"{sg(m)} [{sg(lo)}, {sg(hi)}]"
 
 
 def md(df):
@@ -226,6 +243,25 @@ def write_latex(df, out, fit_time=None):
         fit = fit_time[m] if fit_time else o["fit_seconds"].mean()
         rows.append([NAME[m], "one-class", f"{fit:.1f}",
                      f"{o['latency_single_us'].mean():.0f}", f"{o['size_kb'].mean():,.0f}"])
+    # IC95 de la diferencia detección - FPR natural de los supervisados (afirmación central) y de la
+    # ganancia de los híbridos con Mahalanobis en los cambios de ajuste
+    s = sup.assign(gap=sup["heldout_detection"] - sup["fpr_natural"])
+    gap_rows = []
+    for m in SUP_ORDER:
+        gap_rows.append([NAME[m], *[fmt_ci(*ci95(s[(s["model"] == m) & (s["heldout"] == f)], "gap")) for f in FAMILIES]])
+    (out / "t_gap_ci.tex").write_text(tabular(
+        "lccc", "\\textbf{Model} & \\textbf{DI} & \\textbf{CI} & \\textbf{RS}", gap_rows))
+    lines = []
+    for base in ["rf", "lgbm"]:
+        key = ["scheme", "seed"]
+        a = lo[(lo["model"] == base) & (lo["heldout"] == "relay_setting_change")].set_index(key)
+        b = lo[(lo["model"] == f"{base}+mahalanobis") & (lo["heldout"] == "relay_setting_change")].set_index(key)
+        d = pd.DataFrame({"det": b["heldout_detection"] - a["heldout_detection"],
+                          "fpr": b["fpr_natural"] - a["fpr_natural"]}).reset_index()
+        lines.append(f"{base}+mahalanobis, RS: detección {fmt_ci(*ci95(d, 'det'))}, FPR natural {fmt_ci(*ci95(d, 'fpr'))}")
+    (out / "hybrid_gain_ci.txt").write_text("\n".join(lines) + "\n")
+    print("\n".join(lines))
+
     (out / "t_cost.tex").write_text(tabular(
         "llrrr", "\\textbf{Model} & \\textbf{Type} & \\textbf{Training (s)} & "
                  "\\textbf{Latency ($\\upmu$s)} & \\textbf{Size (KB)}", rows))
