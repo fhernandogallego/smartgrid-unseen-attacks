@@ -206,12 +206,17 @@ def detection_report(is_attack_pred, test, scores=None):
     res["fpr_normal"] = float(is_attack_pred[ev == "Normal"].mean())
     res["fpr_non_attack"] = float(is_attack_pred[ev != "Attack"].mean())
     if scores is not None:
-        non_attack = ev != "Attack"
-        for f in FAMILIES:
-            m = (fam == f) | non_attack
-            y = (fam[m] == f).astype(int)
-            if 0 < y.sum() < len(y):
-                res["auroc_per_family"][f] = float(roc_auc_score(y, scores[m]))
+        # AUROC de cada familia frente a: todas las filas sin ataque (la del artículo), solo los
+        # eventos naturales (¿distingue el ataque de una falta?) y solo la operación normal
+        res["auroc_vs_natural_per_family"], res["auroc_vs_normal_per_family"] = {}, {}
+        for key, neg in (("auroc_per_family", ev != "Attack"),
+                         ("auroc_vs_natural_per_family", ev == "Natural"),
+                         ("auroc_vs_normal_per_family", ev == "Normal")):
+            for f in FAMILIES:
+                m = (fam == f) | neg
+                y = (fam[m] == f).astype(int)
+                if 0 < y.sum() < len(y):
+                    res[key][f] = float(roc_auc_score(y, scores[m]))
     return res
 
 
@@ -283,6 +288,8 @@ def run_lofo(df, feats, args, writer):
 
             # 2) Supervisados sin la familia F, y su combinación con los de una clase
             for held in FAMILIES:
+                if not (test["family"] == held).any():
+                    continue   # (TU Delft) familia sin ejecuciones en este fold de test
                 keep = tr & (df["family"] != held).to_numpy()
                 for name in args.models or SUPERVISED:
                     if name not in SUPERVISED:

@@ -8,7 +8,10 @@ The code evaluates detectors of cyberattacks on the public power system attack d
 - a **leave-one-attack-family-out** (LOFO) evaluation: data injection, remote command injection and relay setting change;
 - **false alarms on natural events** (faults and line maintenance) reported separately from false alarms on normal operation;
 - six **supervised** classifiers, six **one-class** detectors trained only on attack-free operation, and **hybrids** of both;
-- two input sets: PMU measurements plus logs (`all`) and PMU measurements only (`pmu`).
+- two input sets: PMU measurements plus logs (`all`) and PMU measurements only (`pmu`);
+- the AUROC of each attack family against natural events and against normal operation separately.
+
+The same protocol is repeated on a second dataset, recorded on the TU Delft IEC 61850 digital substation testbed (Cibin et al., 2026): 100 ms windows of the physical measurements and protection signals, optionally with host metrics of the virtualized IED, a split by run (five folds), and four attack families (GOOSE injection, resource exhaustion of the virtualized IED, SV injection and reconnaissance).
 
 ## Requirements
 
@@ -25,11 +28,13 @@ The experiments run on a CPU; the full set takes a few hours on a 32-thread work
 ```bash
 bash run.sh prepare       # downloads the dataset (~20 MB) and builds data/processed/msu_power/data.parquet
 bash run.sh experiments   # all experiments; results in results/*.jsonl (resumable)
+bash run.sh timing        # optional: repeat the training-time measurement on an idle machine
+bash run.sh tud           # second dataset: download (485 MB), prepare, experiments and tables
 python 04_analyze.py --results results --out analysis --latex analysis/tables
 python 05_figures.py --results results --out analysis/figures
 ```
 
-Set `DATA_DIR` to store the data elsewhere and `NJOBS` to limit the number of threads.
+Set `DATA_DIR` to store the data elsewhere and `NJOBS` to limit the number of threads. The `tud` mode needs `bsdtar` (libarchive) to extract the RAR archive and about 4.5 GB of free disk space.
 
 ## Scripts
 
@@ -42,6 +47,11 @@ Set `DATA_DIR` to store the data elsewhere and `NJOBS` to limit the number of th
 | `04_analyze.py` | Summary tables (Markdown, CSV and LaTeX) |
 | `05_figures.py` | Figures of the paper |
 | `06_mahalanobis_contrib.py` | Full vs. diagonal Mahalanobis distance and per-PMU contributions |
+| `07_fit_time.py` | Repeats the training-time measurement and records the system load |
+| `08_auroc_natural.py` | AUROC of each family against natural events and against normal operation |
+| `10_tud_prepare.py` | TU Delft data: 100 ms windows with physical and host features, labels and run metadata; leaky variables (fault command, process priority, timestamps, run length) are excluded |
+| `11_tud_experiments.py` | TU Delft data: the experiments of `03_experiments.py` with folds by run and the four attack families |
+| `12_tud_analyze.py` | TU Delft data: summary tables (split, LOFO, detection during and outside faults, AUROC) |
 
 Code comments are in Spanish.
 
@@ -50,6 +60,10 @@ Code comments are in Spanish.
 The dataset is not redistributed here. `01_download_data.sh` downloads it from the page of T. Morris (<http://www.ece.uah.edu/~thm0009/icsdatasets/>). Please cite the original work when using it:
 
 R. C. Borges Hink, J. M. Beaver, M. A. Buckner, T. Morris, U. Adhikari and S. Pan, "Machine learning for power system disturbance and cyber-attack discrimination," *7th International Symposium on Resilient Control Systems (ISRCS)*, 2014, doi:10.1109/ISRCS.2014.6900095.
+
+The second dataset is not redistributed either. `run.sh tud` downloads it from Zenodo (CC BY 4.0) and checks its MD5 sum. Please cite:
+
+N. Cibin, N. Kabbara, A. Presekal, I. Semertzis, V. S. Rajkumar, H. Goyel, P. Palensky and A. Ştefanov, "Cyber-physical power system dataset for cyber security of digital substations," *IEEE Access*, vol. 14, pp. 83420–83433, 2026, doi:10.1109/ACCESS.2026.3699153. Data: doi:10.5281/zenodo.23558261.
 
 ## License
 

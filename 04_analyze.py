@@ -99,8 +99,13 @@ def main():
 
     # T5. Coste de los supervisados (todas las familias y folds juntos)
     c = sup.groupby(["features", "model"])[["fit_seconds", "latency_single_us", "size_kb"]].mean().round(1)
+    fit_time = load_fit_time(args.results)
+    if fit_time:
+        c["fit_seconds_07"] = [round(fit_time.get(m, float("nan")), 1) for _, m in c.index]
     c.to_csv(out / "t5_cost.csv")
-    parts.append("## T5. Coste medio de los supervisados\n\n" + md(c))
+    parts.append("## T5. Coste medio de los supervisados\n\n"
+                 + ("fit_seconds_07: tiempo de entrenamiento repetido con 07_fit_time.py (el que va a la "
+                    "tabla LaTeX).\n\n" if fit_time else "") + md(c))
 
     n = df.groupby(["exp", "features"]).size().rename("filas")
     parts.insert(0, "# Artículo 2: tablas de resultados\n\nEjecuciones leídas:\n\n" + md(n.to_frame()))
@@ -108,7 +113,9 @@ def main():
     print(f"escrito {out / 'tablas.md'}")
 
     if args.latex:
-        write_latex(df, Path(args.latex))
+        write_latex(df, Path(args.latex), fit_time)
+        if fit_time:
+            print("columna Training de t_cost.tex: tiempos de 07_fit_time.py")
         print(f"tablas LaTeX en {args.latex}")
 
 
@@ -134,7 +141,17 @@ def tabular(cols, header, rows):
     return "\n".join(lines) + "\n"
 
 
-def write_latex(df, out):
+def load_fit_time(results, feats="all"):
+    """Media de fit_seconds por modelo de 07_fit_time.py (medida repetida con el PC libre), o None."""
+    path = Path(results) / f"fit_time_{feats}.json"
+    if not path.exists():
+        return None
+    runs = pd.DataFrame(json.loads(path.read_text())["runs"])
+    return runs.groupby("model")["fit_seconds"].mean().to_dict()
+
+
+def write_latex(df, out, fit_time=None):
+    """fit_time: {modelo: segundos} de 07_fit_time.py; si falta, se usan los fit_seconds de los .jsonl."""
     out.mkdir(parents=True, exist_ok=True)
     feats = "all"
     sp = df[(df["exp"] == "split") & (df["features"] == feats)]
@@ -201,11 +218,13 @@ def write_latex(df, out):
     rows = []
     for m in SUP_ORDER:
         s = sup[sup["model"] == m]
-        rows.append([NAME[m], "supervised", f"{s['fit_seconds'].mean():.1f}",
+        fit = fit_time[m] if fit_time else s["fit_seconds"].mean()
+        rows.append([NAME[m], "supervised", f"{fit:.1f}",
                      f"{s['latency_single_us'].mean():.0f}", f"{s['size_kb'].mean():,.0f}"])
     for m in OC_ORDER:
         o = oc[oc["model"] == m]
-        rows.append([NAME[m], "one-class", f"{o['fit_seconds'].mean():.1f}",
+        fit = fit_time[m] if fit_time else o["fit_seconds"].mean()
+        rows.append([NAME[m], "one-class", f"{fit:.1f}",
                      f"{o['latency_single_us'].mean():.0f}", f"{o['size_kb'].mean():,.0f}"])
     (out / "t_cost.tex").write_text(tabular(
         "llrrr", "\\textbf{Model} & \\textbf{Type} & \\textbf{Training (s)} & "
