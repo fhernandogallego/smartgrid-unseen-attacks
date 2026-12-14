@@ -33,6 +33,7 @@ case "$MODE" in
     done
     mkdir -p analysis
     python 08_auroc_natural.py --results "$OUT/lofo_all.jsonl" --out analysis
+    python 09_msu_rules.py --data "$PROC" --out analysis
     ;;
   timing)
     uptime
