@@ -60,6 +60,7 @@ The results of both datasets are stored in the same folder; `04_analyze.py` and 
 | `14_tud_network.py` | TU Delft data: network features per window from the vIED-side capture (SV and GOOSE sequence consistency, ARP, ICMP, SYN); variables that identify the recording are excluded |
 | `15_sensitivity.py` | Controls: random split with the training size of the split by set or run, and LOFO that also drops the attack-free windows of the runs of the held-out scenario |
 | `16_matched_fpr.py` | MSU/ORNL data: the hybrids with Mahalanobis against each of their parts at the same false-positive rate on natural events (retrospective: the matched thresholds use the test events) |
+| `17_incidents.py` | TU Delft data: attacks detected, delay and faults with a false alarm per incident, for alarms that require 0.1 to 3 s of consecutive flagged windows |
 
 Code comments are in Spanish.
 

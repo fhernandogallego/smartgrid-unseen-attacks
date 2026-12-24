@@ -70,6 +70,8 @@ case "$MODE" in
     done
     python 12_tud_analyze.py --results "$OUT" --out analysis/tud
     python 13_tud_rules.py --data "$TUD_PROC" --out analysis/tud
+    python 17_incidents.py --data "$TUD_PROC"_net --out "$OUT/incidents" --n-jobs "$NJOBS"
+    python 17_incidents.py --data "$TUD_PROC"_net --out "$OUT/incidents" --latex analysis/tud
     ;;
   sensitivity)
     TUD_PROC="$DATA_DIR/processed/tud_cpps"
