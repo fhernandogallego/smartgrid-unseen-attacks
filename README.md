@@ -15,7 +15,7 @@ The same protocol is repeated on a second dataset, recorded on the TU Delft IEC 
 
 ## Requirements
 
-Python 3.10 or later and the packages in `requirements.txt`:
+Python 3.11 or later and the packages in `requirements.txt`. The paper uses scikit-learn 1.9.1; with version 1.7, the Random Forest, which is trained with class weights, gives different detection rates because the bootstrap handles the weights differently.
 
 ```bash
 pip install -r requirements.txt
@@ -59,6 +59,7 @@ The results of both datasets are stored in the same folder; `04_analyze.py` and 
 | `13_tud_rules.py` | TU Delft data: baseline rule without learning (protection operation without overcurrent) |
 | `14_tud_network.py` | TU Delft data: network features per window from the vIED-side capture (SV and GOOSE sequence consistency, ARP, ICMP, SYN); variables that identify the recording are excluded |
 | `15_sensitivity.py` | Controls: random split with the training size of the split by set or run, and LOFO that also drops the attack-free windows of the runs of the held-out scenario |
+| `16_matched_fpr.py` | MSU/ORNL data: the hybrids with Mahalanobis against each of their parts at the same false-positive rate on natural events (retrospective: the matched thresholds use the test events) |
 
 Code comments are in Spanish.
 

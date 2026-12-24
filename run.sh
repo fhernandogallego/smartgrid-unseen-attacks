@@ -2,7 +2,7 @@
 # Runs the pipeline in the current Python environment (see README.md).
 #   bash run.sh prepare       -> download and prepare the MSU/ORNL dataset
 #   bash run.sh experiments   -> environment record, all MSU/ORNL experiments, Mahalanobis analysis
-#                                and AUROC against natural events / normal operation
+#                                AUROC against natural events / normal operation, and hybrids at equal false alarms
 #   bash run.sh timing        -> repeat the training-time measurement (run it on an idle machine)
 #   bash run.sh sensitivity   -> random split with a matched training size (both datasets) and LOFO without
 #                                any run of the held-out scenario (TU Delft); run it after prepare and tud
@@ -36,6 +36,7 @@ case "$MODE" in
     mkdir -p analysis
     python 08_auroc_natural.py --results "$OUT/lofo_all.jsonl" --out analysis
     python 09_msu_rules.py --data "$PROC" --out analysis
+    python 16_matched_fpr.py --data "$PROC" --out "$OUT/matched_fpr.json" --n-jobs "$NJOBS"
     ;;
   timing)
     uptime
