@@ -30,11 +30,14 @@ bash run.sh prepare       # downloads the dataset (~20 MB) and builds data/proce
 bash run.sh experiments   # all experiments; results in results/*.jsonl (resumable)
 bash run.sh timing        # optional: repeat the training-time measurement on an idle machine
 bash run.sh tud           # second dataset: download (485 MB), prepare, experiments and tables
+bash run.sh sensitivity   # optional: training-size and whole-scenario controls (after prepare and tud)
 python 04_analyze.py --results results --out analysis --latex analysis/tables
 python 05_figures.py --results results --out analysis/figures
 ```
 
 Set `DATA_DIR` to store the data elsewhere and `NJOBS` to limit the number of threads. The `tud` mode needs `bsdtar` (libarchive) to extract the RAR archive and about 10 GB of free disk space.
+
+The results of both datasets are stored in the same folder; `04_analyze.py` and `05_figures.py` read only the MSU/ORNL files. The cost table uses the training times of the `timing` mode when they are available. In the TU Delft host features, the columns `net_tx_mbps` and `net_rx_mbps` keep the names of the source files, but their values are in MB/s.
 
 ## Scripts
 
@@ -49,12 +52,13 @@ Set `DATA_DIR` to store the data elsewhere and `NJOBS` to limit the number of th
 | `06_mahalanobis_contrib.py` | Full vs. diagonal Mahalanobis distance and per-PMU contributions |
 | `07_fit_time.py` | Repeats the training-time measurement and records the system load |
 | `08_auroc_natural.py` | AUROC of each family against natural events and against normal operation |
-| `09_msu_rules.py` | MSU/ORNL data: the same baseline rule (relay operation without a voltage sag) and how often the fault is visible before a trip |
+| `09_msu_rules.py` | MSU/ORNL data, retrospective diagnostic that uses the scenario labels (not a detector): the same baseline rule (relay operation without a voltage sag) and how often the fault is visible before a trip |
 | `10_tud_prepare.py` | TU Delft data: 100 ms windows with physical and host features, labels and run metadata; leaky variables (fault command, process priority, timestamps, run length) are excluded |
 | `11_tud_experiments.py` | TU Delft data: the experiments of `03_experiments.py` with folds by run and the four attack families |
 | `12_tud_analyze.py` | TU Delft data: summary tables (split, LOFO, detection during and outside faults, AUROC) |
 | `13_tud_rules.py` | TU Delft data: baseline rule without learning (protection operation without overcurrent) |
 | `14_tud_network.py` | TU Delft data: network features per window from the vIED-side capture (SV and GOOSE sequence consistency, ARP, ICMP, SYN); variables that identify the recording are excluded |
+| `15_sensitivity.py` | Controls: random split with the training size of the split by set or run, and LOFO that also drops the attack-free windows of the runs of the held-out scenario |
 
 Code comments are in Spanish.
 

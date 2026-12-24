@@ -4,9 +4,9 @@
     python 04_analyze.py --results results_v2 --out analisis --latex manuscrito/tablas
 
 Escribe analisis/tablas.md (media ± desviación sobre semillas y folds) y los CSV de cada tabla.
-Los intervalos de confianza (IC95) toman el fold como unidad: se promedian las tres semillas de cada fold y se
-aplica la t de Student con n_folds - 1 grados de libertad, porque las semillas no son muestras independientes
-de los datos.
+Rangos descriptivos de medias por fold. Los entrenamientos se solapan.
+
+
 """
 import argparse
 import json
@@ -14,17 +14,23 @@ from pathlib import Path
 
 import numpy as np
 import pandas as pd
-from scipy import stats
 
+
+# Solo los .jsonl de MSU/ORNL: run.sh guarda los de TU Delft (tud_*.jsonl) en la misma carpeta
+RESULT_FILES = [f"{exp}_{feats}.jsonl" for exp in ("split", "lofo") for feats in ("all", "pmu")]
 FAMILIES = ["data_injection", "command_injection", "relay_setting_change"]
-SHORT = {"data_injection": "DI", "command_injection": "CI", "relay_setting_change": "RS"}
+SHORT = {"data_injection": "DI", "command_injection": "CmdI", "relay_setting_change": "RS"}
 
 
 def load(results):
     rows = []
-    for f in sorted(Path(results).glob("*.jsonl")):
+    for f in [Path(results) / name for name in RESULT_FILES]:
+        if not f.exists():
+            continue
         with open(f) as fh:
             rows += [json.loads(line) for line in fh if line.strip()]
+    if not rows:
+        raise SystemExit(f"No hay resultados de MSU/ORNL en {results} ({', '.join(RESULT_FILES)})")
     df = pd.DataFrame(rows)
     for fam in FAMILIES:
         df[f"det_{SHORT[fam]}"] = df["detection_per_family"].map(lambda d, fam=fam: d.get(fam) if isinstance(d, dict) else None)
@@ -44,15 +50,16 @@ def ms(g, cols, digits=3):
     return out
 
 
-def ci95(df, value, by="scheme"):
-    """Media e IC95 de `value` tomando el fold como unidad (media de semillas dentro de cada fold)."""
+def fold_range(df, value, by="scheme"):
+    """Media y extremos de las medias por fold."""
     x = df.groupby(by)[value].mean().to_numpy(dtype=float)
-    h = stats.t.ppf(0.975, len(x) - 1) * x.std(ddof=1) / np.sqrt(len(x))
-    return x.mean(), x.mean() - h, x.mean() + h
+    if len(x) != 3 or not np.isfinite(x).all():
+        raise ValueError("Se necesitan los tres folds MSU completos")
+    return x.mean(), x.min(), x.max()
 
 
-def fmt_ci(m, lo, hi):
-    sg = lambda v: "0.00" if abs(v) < 0.005 else ("$-$" if v < 0 else "$+$") + f"{abs(v):.2f}"
+def fmt_range(m, lo, hi):
+    sg = lambda v: f"{v:.3f}" if abs(v)>=0.0005 else (r"$-0^{*}$" if v<0 else "0.000")
     return f"{sg(m)} [{sg(lo)}, {sg(hi)}]"
 
 
@@ -94,11 +101,15 @@ def main():
         t2.to_csv(out / f"t2_lofo_supervised_{feats}.csv")
         parts.append(f"## T2 ({feats}). Supervisados: detección de la familia NO vista y falsas alarmas\n\n" + md(t2))
 
+    # T2b. Falsas alarmas por familia excluida (en T2 y en la tabla LaTeX se promedian las tres)
+    fp = sup.groupby(["features", "model", "heldout"])[["heldout_detection", "fpr_natural", "fpr_normal"]].mean()
+    fp.round(4).to_csv(out / "t2b_fpr_by_heldout.csv")
+
     # T3. Detectores de una clase (sin ver ataques), umbral al 5 % de FPR en validación
     oc = lo[lo["heldout"] == "all_unseen"]
     for feats in sorted(oc["features"].unique()):
         o = oc[oc["features"] == feats]
-        cols = ["det_DI", "det_CI", "det_RS", "auc_DI", "auc_CI", "auc_RS", "fpr_natural", "fpr_normal",
+        cols = [f"det_{s}" for s in SHORT.values()] + [f"auc_{s}" for s in SHORT.values()] + ["fpr_natural", "fpr_normal",
                 "latency_single_us", "size_kb"]
         t3 = ms(o.groupby("model"), cols)
         t3.to_csv(out / f"t3_oneclass_{feats}.csv")
@@ -138,7 +149,7 @@ def main():
 
 # --------------------------------------------------------------------------- tablas LaTeX
 # El manuscrito hace \input{tablas/<nombre>}: al regenerar con resultados nuevos, el texto
-# de las tablas se actualiza solo. Formato booktabs (lo carga la clase de MDPI).
+# de las tablas se actualiza solo. Formato booktabs (lo carga la clase del manuscrito).
 
 NAME = {"logreg": "LogReg", "rf": "RF", "extratrees": "ExtraTrees", "lgbm": "LightGBM",
         "xgb": "XGBoost", "mlp": "MLP", "pca": "PCA", "mahalanobis": "Mahalanobis",
@@ -188,7 +199,7 @@ def write_latex(df, out, fit_time=None):
         det = [pm(s[s["heldout"] == f]["heldout_detection"]) for f in FAMILIES]
         rows.append([NAME[m], *det, pm(s["fpr_natural"]), pm(s["fpr_normal"])])
     (out / "t_lofo_supervised.tex").write_text(tabular(
-        "lccccc", "\\textbf{Model} & \\textbf{DI} & \\textbf{CI} & \\textbf{RS} & "
+        "lccccc", "\\textbf{Model} & \\textbf{DI} & \\textbf{CmdI} & \\textbf{RS} & "
                   "\\textbf{FPR natural} & \\textbf{FPR normal}", rows))
 
     oc = lo[lo["heldout"] == "all_unseen"]
@@ -201,8 +212,8 @@ def write_latex(df, out, fit_time=None):
     (out / "t_oneclass.tex").write_text(tabular(
         "lccccccc", "& \\multicolumn{3}{c}{\\textbf{Detection at 5\\% target FPR}} & "
                     "\\multicolumn{3}{c}{\\textbf{AUROC}} & \\\\\n\\cmidrule(lr){2-4}\\cmidrule(lr){5-7}\n"
-                    "\\textbf{Detector} & \\textbf{DI} & \\textbf{CI} & \\textbf{RS} & "
-                    "\\textbf{DI} & \\textbf{CI} & \\textbf{RS} & \\textbf{FPR natural}", rows))
+                    "\\textbf{Detector} & \\textbf{DI} & \\textbf{CmdI} & \\textbf{RS} & "
+                    "\\textbf{DI} & \\textbf{CmdI} & \\textbf{RS} & \\textbf{FPR natural}", rows))
 
     rows = []
     for base in ["rf", "lgbm"]:
@@ -214,7 +225,7 @@ def write_latex(df, out, fit_time=None):
                          f"{h['fpr_natural'].mean():.2f}", f"{h['fpr_normal'].mean():.2f}"])
         if base == "rf":
             rows.append(["\\midrule %"])
-    body = tabular("lccccc", "\\textbf{Model} & \\textbf{DI} & \\textbf{CI} & \\textbf{RS} & "
+    body = tabular("lccccc", "\\textbf{Model} & \\textbf{DI} & \\textbf{CmdI} & \\textbf{RS} & "
                              "\\textbf{FPR natural} & \\textbf{FPR normal}", rows)
     (out / "t_hybrid.tex").write_text(body.replace("\\midrule % \\\\", "\\midrule"))
 
@@ -243,14 +254,17 @@ def write_latex(df, out, fit_time=None):
         fit = fit_time[m] if fit_time else o["fit_seconds"].mean()
         rows.append([NAME[m], "one-class", f"{fit:.1f}",
                      f"{o['latency_single_us'].mean():.0f}", f"{o['size_kb'].mean():,.0f}"])
-    # IC95 de la diferencia detección - FPR natural de los supervisados (afirmación central) y de la
+    # Rango de la diferencia detección - FPR natural de los supervisados (afirmación central) y de la
     # ganancia de los híbridos con Mahalanobis en los cambios de ajuste
     s = sup.assign(gap=sup["heldout_detection"] - sup["fpr_natural"])
+    lo.loc[lo["heldout"].isin(FAMILIES), [
+        "model", "scheme", "seed", "heldout", "heldout_detection", "fpr_natural", "fpr_normal"
+    ]].to_csv(out / f"msu_paired_{feats}.csv", index=False)
     gap_rows = []
     for m in SUP_ORDER:
-        gap_rows.append([NAME[m], *[fmt_ci(*ci95(s[(s["model"] == m) & (s["heldout"] == f)], "gap")) for f in FAMILIES]])
+        gap_rows.append([NAME[m], *[fmt_range(*fold_range(s[(s["model"] == m) & (s["heldout"] == f)], "gap")) for f in FAMILIES]])
     (out / "t_gap_ci.tex").write_text(tabular(
-        "lccc", "\\textbf{Model} & \\textbf{DI} & \\textbf{CI} & \\textbf{RS}", gap_rows))
+        "lccc", "\\textbf{Model} & \\textbf{DI} & \\textbf{CmdI} & \\textbf{RS}", gap_rows))
     lines = []
     for base in ["rf", "lgbm"]:
         key = ["scheme", "seed"]
@@ -258,13 +272,13 @@ def write_latex(df, out, fit_time=None):
         b = lo[(lo["model"] == f"{base}+mahalanobis") & (lo["heldout"] == "relay_setting_change")].set_index(key)
         d = pd.DataFrame({"det": b["heldout_detection"] - a["heldout_detection"],
                           "fpr": b["fpr_natural"] - a["fpr_natural"]}).reset_index()
-        lines.append(f"{base}+mahalanobis, RS: detección {fmt_ci(*ci95(d, 'det'))}, FPR natural {fmt_ci(*ci95(d, 'fpr'))}")
+        lines.append(f"{base}+mahalanobis, RS: detección {fmt_range(*fold_range(d, 'det'))}, FPR natural {fmt_range(*fold_range(d, 'fpr'))}")
     (out / "hybrid_gain_ci.txt").write_text("\n".join(lines) + "\n")
     print("\n".join(lines))
 
     (out / "t_cost.tex").write_text(tabular(
         "llrrr", "\\textbf{Model} & \\textbf{Type} & \\textbf{Training (s)} & "
-                 "\\textbf{Latency ($\\upmu$s)} & \\textbf{Size (KB)}", rows))
+                 "\\textbf{Latency ($\\upmu$s)} & \\textbf{Size (KiB)}", rows))
 
 
 if __name__ == "__main__":

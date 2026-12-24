@@ -319,11 +319,13 @@ def run_lofo(df, feats, args, writer):
 
 
 class Writer:
-    def __init__(self, path, features):
+    def __init__(self, path, features, fpr=0.05):
         self.path, self.features, self.keys = path, features, set()
         if path.exists():
             for line in path.read_text().splitlines():
                 r = json.loads(line)
+                if "target_fpr" in r and r["target_fpr"] != fpr:
+                    raise ValueError(f"{path}: --fpr cambió. Use un directorio nuevo.")
                 self.keys.add(self._k(r))
 
     @staticmethod
@@ -369,7 +371,7 @@ def main():
         raise SystemExit("--features net/allnet necesita la salida de 14_tud_network.py")
     out = Path(args.out)
     out.mkdir(parents=True, exist_ok=True)
-    writer = Writer(out / f"{args.exp}_{args.features}.jsonl", args.features)
+    writer = Writer(out / f"{args.exp}_{args.features}.jsonl", args.features, args.fpr)
     print(f"{len(df):,} filas | {len(feats)} variables ({args.features}) | exp {args.exp} | semillas {args.seeds}")
     (run_split if args.exp == "split" else run_lofo)(df, feats, args, writer)
     print(f"resultados en {writer.path}")

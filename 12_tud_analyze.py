@@ -7,6 +7,8 @@ Media ± desviación sobre semillas × folds. Escribe CSV y tablas LaTeX:
   t_tud_split.tex  F1 macro con partición aleatoria por ventanas frente a partición por ejecuciones;
   t_tud_lofo.tex   detección de la familia no vista y falsos positivos (natural / normal), por modelo;
   tud_fault.csv    detección de cada familia durante una falta y fuera de ella (una clase y supervisados);
+  tud_lofo.csv     lo mismo sin redondear, con los falsos positivos de cada familia excluida por separado
+                   (en t_tud_lofo.tex se promedian) y n = evaluaciones en las que la familia está en el test;
   tud_auroc.csv    AUROC de la familia no vista frente a eventos naturales y frente a operación normal.
 """
 import argparse
@@ -41,8 +43,9 @@ def exp_sup(lt):
 
 
 def ms(x):
+    """Media ± desviación típica muestral (ddof=1), como en 04_analyze.py y en los CSV."""
     x = pd.Series(x).dropna()
-    return "--" if x.empty else f"{x.mean():.2f} $\\pm$ {x.std(ddof=0):.2f}"
+    return "--" if x.empty else f"{x.mean():.2f} $\\pm$ {x.std():.2f}"
 
 
 def main():
@@ -84,14 +87,14 @@ def main():
     rows = []
     for (f, m, held), g in sup.groupby(["features", "model", "heldout"]):
         rows.append({"features": f, "model": m, "family": held, "kind": "supervised",
-                     "detection": g["heldout_detection"].mean(), "detection_sd": g["heldout_detection"].std(ddof=0),
-                     "fpr_natural": g["fpr_natural"].mean(), "fpr_normal": g["fpr_normal"].mean(), "n": len(g)})
+                     "detection": g["heldout_detection"].mean(), "detection_sd": g["heldout_detection"].std(),
+                     "fpr_natural": g["fpr_natural"].mean(), "fpr_normal": g["fpr_normal"].mean(), "n": int(g["heldout_detection"].notna().sum())})
     for (f, m), g in one.groupby(["features", "model"]):
         for fam in FAMILIES:
             v = g["detection_per_family"].map(lambda d: d.get(fam, np.nan))
             rows.append({"features": f, "model": m, "family": fam, "kind": "one-class",
-                         "detection": v.mean(), "detection_sd": v.std(ddof=0),
-                         "fpr_natural": g["fpr_natural"].mean(), "fpr_normal": g["fpr_normal"].mean(), "n": len(g)})
+                         "detection": v.mean(), "detection_sd": v.std(),
+                         "fpr_natural": g["fpr_natural"].mean(), "fpr_normal": g["fpr_normal"].mean(), "n": int(v.notna().sum())})
     lt = pd.DataFrame(rows)
     lt.to_csv(out / "tud_lofo.csv", index=False)
 

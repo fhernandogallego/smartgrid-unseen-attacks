@@ -4,12 +4,14 @@
 #   bash run.sh experiments   -> environment record, all MSU/ORNL experiments, Mahalanobis analysis
 #                                and AUROC against natural events / normal operation
 #   bash run.sh timing        -> repeat the training-time measurement (run it on an idle machine)
+#   bash run.sh sensitivity   -> random split with a matched training size (both datasets) and LOFO without
+#                                any run of the held-out scenario (TU Delft); run it after prepare and tud
 #   bash run.sh tud           -> second dataset: TU Delft digital substation (download, prepare,
 #                                experiments and tables; needs bsdtar and about 4.5 GB of disk)
 # Interrupted runs can be restarted: finished configurations are skipped.
 set -euo pipefail
 
-MODE="${1:?Usage: bash run.sh prepare|experiments|timing|tud}"
+MODE="${1:?Usage: bash run.sh prepare|experiments|timing|tud|sensitivity}"
 cd "$(dirname "$0")"
 
 DATA_DIR="${DATA_DIR:-$PWD/data}"
@@ -68,6 +70,18 @@ case "$MODE" in
     python 12_tud_analyze.py --results "$OUT" --out analysis/tud
     python 13_tud_rules.py --data "$TUD_PROC" --out analysis/tud
     ;;
+  sensitivity)
+    TUD_PROC="$DATA_DIR/processed/tud_cpps"
+    SENS="$OUT/sensitivity"
+    python 15_sensitivity.py --bank msu --check size --data "$PROC" --out "$SENS" --features all --n-jobs "$NJOBS"
+    for FEATS in pmu all; do
+      python 15_sensitivity.py --bank tud --check size --data "$TUD_PROC" --out "$SENS" --features "$FEATS" --n-jobs "$NJOBS"
+      python 15_sensitivity.py --bank tud --check windows --data "$TUD_PROC" --out "$SENS" --features "$FEATS" --n-jobs "$NJOBS"
+      python 15_sensitivity.py --bank tud --check runs --data "$TUD_PROC" --out "$SENS" --features "$FEATS" --n-jobs "$NJOBS"
+    done
+    python 15_sensitivity.py --bank tud --check windows --data "$TUD_PROC"_net --out "$SENS" --features allnet --n-jobs "$NJOBS"
+    python 15_sensitivity.py --bank tud --check runs --data "$TUD_PROC"_net --out "$SENS" --features allnet --n-jobs "$NJOBS"
+    ;;
   *)
-    echo "Unknown mode: $MODE (use prepare, experiments, timing or tud)"; exit 1 ;;
+    echo "Unknown mode: $MODE (use prepare, experiments, timing, tud or sensitivity)"; exit 1 ;;
 esac

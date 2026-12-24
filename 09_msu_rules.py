@@ -11,6 +11,10 @@ las filas.
 
     python 09_msu_rules.py --data $DATA_DIR/processed/msu_power --out results_v3
 
+Es un diagnóstico retrospectivo, no un detector: usa información que un detector no tendría. Los umbrales
+salen de las filas de operación normal (escenario 41) de los 15 conjuntos, incluido el test, y los episodios
+se cortan con el número de escenario, que es la etiqueta. Aun con esa ventaja la regla sirve de poco.
+
 Escribe msu_rules.csv e imprime, por clase, la fracción de episodios con huella de falta (antes del
 disparo y en su primera fila) y la fracción de filas y de episodios que marca la regla.
 """

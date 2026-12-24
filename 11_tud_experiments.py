@@ -62,8 +62,8 @@ _Writer = exp.Writer
 class Writer(_Writer):
     """Igual que en 03_experiments.py, con el prefijo tud_ en el fichero."""
 
-    def __init__(self, path, features):
-        super().__init__(path.with_name("tud_" + path.name), features)
+    def __init__(self, path, features, fpr=0.05):
+        super().__init__(path.with_name("tud_" + path.name), features, fpr)
 
 
 exp.Writer = Writer

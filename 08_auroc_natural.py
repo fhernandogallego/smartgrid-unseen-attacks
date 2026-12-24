@@ -15,7 +15,7 @@ from pathlib import Path
 import pandas as pd
 
 FAMILIES = ["data_injection", "command_injection", "relay_setting_change"]
-SHORT = {"data_injection": "DI", "command_injection": "CI", "relay_setting_change": "RS"}
+SHORT = {"data_injection": "DI", "command_injection": "CmdI", "relay_setting_change": "RS"}
 NAMES = {"logreg": "LogReg", "mlp": "MLP", "rf": "RF", "extratrees": "ExtraTrees", "lgbm": "LightGBM",
          "xgb": "XGBoost", "pca": "PCA", "mahalanobis": "Mahalanobis", "iforest": "IForest", "lof": "LOF",
          "ocsvm": "OC-SVM", "autoencoder": "Autoencoder"}
@@ -44,6 +44,7 @@ def main():
         raise SystemExit("No hay AUROC frente a eventos naturales: ¿se lanzó 03_experiments.py actualizado?")
     t = df.groupby(["kind", "model", "family", "negatives"])["auroc"].agg(["mean", "std", "count"]).reset_index()
     out = Path(args.out)
+    out.mkdir(parents=True, exist_ok=True)
     t.to_csv(out / "auroc_natural.csv", index=False)
 
     lines = [r"\begin{tabular}{llccc}", r"\toprule",
