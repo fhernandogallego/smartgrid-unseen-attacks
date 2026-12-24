@@ -1,6 +1,6 @@
 # Unseen cyberattacks versus natural faults in smart grids
 
-Code for the paper *Unseen Cyberattacks versus Natural Faults in Smart Grids: A Realistic Evaluation of Supervised, One-Class and Hybrid Detectors* (N. Soiza, D. García-Santos, D. Vasilev-Vasilev and F. Hernando-Gallego).
+Code for the paper *Unseen Cyberattacks versus Natural Faults in Smart Grids: A Realistic Evaluation of Supervised, One-Class and Hybrid Detectors* (N. Soiza, F. Hernando-Gallego, D. García-Santos and D. Vasilev-Vasilev).
 
 The code evaluates detectors of cyberattacks on the public power system attack dataset of Mississippi State University and Oak Ridge National Laboratory (MSU/ORNL, multiclass version) with:
 
