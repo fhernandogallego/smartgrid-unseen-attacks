@@ -62,19 +62,19 @@ def fig_split(df, out, feats):
     m = sp.groupby(["model", "part"])["f1_macro"].agg(["mean", "std"]).unstack("part")
     m = m.sort_values(("mean", "random"))
     y = np.arange(len(m))
-    fig, ax = plt.subplots(figsize=(FULL_W * 0.55, 2.3))
+    fig, ax = plt.subplots(figsize=(FULL_W * 0.68, 2.3))
     for yi, (_, r) in zip(y, m.iterrows()):
         ax.plot([r[("mean", "by_set")], r[("mean", "random")]], [yi, yi], color=MUTED, lw=1.5, zorder=1)
     ax.errorbar(m[("mean", "random")], y, xerr=m[("std", "random")], fmt="o", ms=6, color=ORANGE,
                 mec="white", mew=0.8, elinewidth=0.8, label="Random row split", zorder=3)
-    ax.errorbar(m[("mean", "by_set")], y, xerr=m[("std", "by_set")], fmt="o", ms=6, color=BLUE,
-                mec="white", mew=0.8, elinewidth=0.8, label="Split by scenario set (3 folds)", zorder=3)
+    ax.errorbar(m[("mean", "by_set")], y, xerr=m[("std", "by_set")], fmt="s", ms=6, color=BLUE,
+                mec="white", mew=0.8, elinewidth=0.8, label="Split by recording set", zorder=3)
     for yi, (_, r) in zip(y, m.iterrows()):
         d = r[("mean", "random")] - r[("mean", "by_set")]
         ax.text(r[("mean", "random")] + r[("std", "random")] + 0.02, yi, f"−{d:.2f}", va="center",
                 fontsize=6.5, color=INK2)
     ax.set_yticks(y, [MODEL_NAME[i] for i in m.index])
-    ax.set_xlim(0.35, 1.0)
+    ax.set_xlim(0.30, 1.04)
     ax.set_xlabel("Macro-F1 (Normal / Natural / Attack), mean ± SD")
     ax.grid(axis="y", visible=False)
     ax.legend(loc="lower center", bbox_to_anchor=(0.5, 1.0), ncol=2, frameon=False)
@@ -85,26 +85,24 @@ def fig_detect_fpr(df, out, feats):
     lo = df[(df["exp"] == "lofo") & (df["features"] == feats) & df["heldout"].isin(FAMILIES)]
     sup = lo[lo["model"].isin(MODEL_MARKER)]
     m = sup.groupby(["model", "heldout"])[["heldout_detection", "fpr_natural"]].mean().reset_index()
-    fig, ax = plt.subplots(figsize=(FULL_W * 0.55, 3.0))
-    ax.plot([0, 1], [0, 1], color=INK2, lw=0.8, ls="--", zorder=1)
-    ax.text(0.80, 0.86, "detection = false alarms", rotation=45, rotation_mode="anchor",
-            ha="center", va="bottom", fontsize=6.5, color=INK2, transform_rotates_text=True)
-    for _, r in m.iterrows():
-        ax.scatter(r["fpr_natural"], r["heldout_detection"], s=30, marker=MODEL_MARKER[r["model"]],
-                   color=FAM_COLOR[r["heldout"]], edgecolor="white", linewidth=0.6, zorder=3)
-    ax.set_xlim(0, 1)
-    ax.set_ylim(0, 1)
-    ax.set_aspect("equal")
-    ax.set_xlabel("False alarms on natural events")
-    ax.set_ylabel("Detection rate of the unseen attack family")
-    fam_h = [plt.Line2D([], [], ls="", marker="o", ms=6, color=FAM_COLOR[f], label=FAM_NAME[f]) for f in FAMILIES]
-    mod_h = [plt.Line2D([], [], ls="", marker=mk, ms=5, color=INK2, label=MODEL_NAME[mo])
-             for mo, mk in MODEL_MARKER.items()]
-    leg = ax.legend(handles=fam_h, title="Unseen family", loc="upper left", frameon=False,
-                    title_fontsize=7, alignment="left")
-    ax.add_artist(leg)
-    ax.legend(handles=mod_h, title="Model", loc="lower right", frameon=False, title_fontsize=7,
-              alignment="left", ncol=2)
+    # Separate panels and marker shapes preserve the comparison in grayscale.
+    fig, axes = plt.subplots(1, 3, figsize=(FULL_W, 2.45), sharey=True)
+    order = ["logreg", "mlp", "rf", "extratrees", "lgbm", "xgb"]
+    y = np.arange(len(order))[::-1]
+    for ax, family in zip(axes, FAMILIES):
+        rows = m[m.heldout == family].set_index("model").loc[order]
+        ax.set_title(FAM_NAME[family])
+        ax.set_yticks(y, [MODEL_NAME[name] for name in order])
+        ax.set_xlim(0.25, 0.85)
+        ax.set_xticks([0.3, 0.5, 0.7])
+        ax.set_ylim(-0.45, len(order) - 0.55)
+        ax.scatter(rows.heldout_detection, y + 0.10, marker="o", s=21,
+                   color="#135592", label="Attack detection", zorder=3)
+        ax.scatter(rows.fpr_natural, y - 0.10, marker="s", s=20,
+                   color="#bb4f11", label="False positives on natural events", zorder=3)
+    fig.subplots_adjust(bottom=0.20, wspace=0.12)
+    fig.legend(*axes[0].get_legend_handles_labels(), loc="lower center",
+               ncol=2, frameon=False)
     save(fig, out, "fig_detect_fpr")
 
 
@@ -149,9 +147,10 @@ def fig_hybrid(df, out, feats, base="rf"):
                                   "False alarms on natural events (lower is better)"]):
         for v in variants:
             vals = [m.loc[(f, v), metric] for f in FAMILIES]
-            ax.barh(y + off[v], vals, height=0.2, color=colors[v], label=names[v])
+            ax.barh(y + off[v], vals, height=0.2, color=colors[v], label=names[v],
+                    edgecolor="#404040", linewidth=0.25, hatch=dict(zip(variants, ("", "///", "...")))[v])
             for yi, val in zip(y, vals):
-                ax.text(val + 0.01, yi + off[v], f"{val:.2f}", va="center", fontsize=6, color=INK2)
+                ax.text(val + 0.01, yi + off[v], f"{val:.2f}", va="center", fontsize=7, color=INK)
         ax.set_xlim(0, 1)
         ax.set_title(title, loc="left")
         ax.grid(axis="y", visible=False)

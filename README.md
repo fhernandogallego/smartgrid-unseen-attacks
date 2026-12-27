@@ -30,14 +30,21 @@ bash run.sh prepare       # downloads the dataset (~20 MB) and builds data/proce
 bash run.sh experiments   # all experiments; results in results/*.jsonl (resumable)
 bash run.sh timing        # optional: repeat the training-time measurement on an idle machine
 bash run.sh tud           # second dataset: download (485 MB), prepare, experiments and tables
-bash run.sh sensitivity   # optional: training-size and whole-scenario controls (after prepare and tud)
+bash run.sh sensitivity   # optional: training-size and whole-scenario controls (after prepare, experiments and tud)
 python 04_analyze.py --results results --out analysis --latex analysis/tables
 python 05_figures.py --results results --out analysis/figures
+# Optional summaries from saved outputs, with default paths:
+python 15_sensitivity.py --latex analysis/tables --out results/sensitivity --msu results --tud results
+python 18_goose_audit.py --raw data/raw/tud_cpps --data data/processed/tud_cpps_net
 ```
 
 Set `DATA_DIR` to store the data elsewhere and `NJOBS` to limit the number of threads. The `tud` mode needs `bsdtar` (libarchive) to extract the RAR archive and about 10 GB of free disk space.
 
 The results of both datasets are stored in the same folder; `04_analyze.py` and `05_figures.py` read only the MSU/ORNL files. The cost table uses the training times of the `timing` mode when they are available. In the TU Delft host features, the columns `net_tx_mbps` and `net_rx_mbps` keep the names of the source files, but their values are in MB/s.
+
+The main runs use scikit-learn 1.9. The original controls, matched comparisons and interval analysis used 1.7 with an adaptation for the weighted RF bootstrap. This pipeline targets 1.9. Small differences from those separate runs are possible. Matching thresholds uses natural **test** observations for a retrospective comparison only. The main one-class thresholds use separate attack-free validation data.
+
+For incident scoring, each labeled interval is checked independently for consecutive positive windows. An alarm that continues across a boundary can qualify again. The 2 s and 3 s settings are exploratory. The packet audit compares the state number with the prior maximum per run and stream, separately from the adjacent-frame feature used for learning.
 
 ## Scripts
 
@@ -61,6 +68,7 @@ The results of both datasets are stored in the same folder; `04_analyze.py` and 
 | `15_sensitivity.py` | Controls: random split with the training size of the split by set or run, and LOFO that also drops the attack-free windows of the runs of the held-out scenario |
 | `16_matched_fpr.py` | MSU/ORNL data: the hybrids with Mahalanobis against each of their parts at the same false-positive rate on natural events (retrospective: the matched thresholds use the test events) |
 | `17_incidents.py` | TU Delft data: attacks detected, delay and faults with a false alarm per incident, for alarms that require 0.1 to 3 s of consecutive flagged windows |
+| `18_goose_audit.py` | Retrospective packet-level diversity and state counter audit of the GOOSE runs in runs.csv |
 
 Code comments are in Spanish.
 
