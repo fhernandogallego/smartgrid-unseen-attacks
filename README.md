@@ -34,6 +34,7 @@ bash run.sh sensitivity   # optional: training-size and whole-scenario controls 
 python 04_analyze.py --results results --out analysis --latex analysis/tables
 python 05_figures.py --results results --out analysis/figures
 # Optional summaries from saved outputs, with default paths:
+python 17_incidents.py --data data/processed/tud_cpps_net --out results/incidents --latex analysis/tud
 python 15_sensitivity.py --latex analysis/tables --out results/sensitivity --msu results --tud results
 python 18_goose_audit.py --raw data/raw/tud_cpps --data data/processed/tud_cpps_net
 ```
@@ -45,6 +46,15 @@ The results of both datasets are stored in the same folder; `04_analyze.py` and 
 The main runs use scikit-learn 1.9. The original controls, matched comparisons and interval analysis used 1.7 with an adaptation for the weighted RF bootstrap. This pipeline targets 1.9. Small differences from those separate runs are possible. Matching thresholds uses natural **test** observations for a retrospective comparison only. The main one-class thresholds use separate attack-free validation data.
 
 For incident scoring, each labeled interval is checked independently for consecutive positive windows. An alarm that continues across a boundary can qualify again. The 2 s and 3 s settings are exploratory. The packet audit compares the state number with the prior maximum per run and stream, separately from the adjacent-frame feature used for learning.
+
+### New alarms during attacks
+
+The final incident step of `bash run.sh tud` also checks for new alarms at 1 s persistence. To repeat only the scoring, use the `17_incidents.py --data ... --out ... --latex ...` command above. It reads the twelve saved boolean prediction files from the same run of the pipeline. Their rows must match the prepared windows sorted by run and start time. The scoring step does not fit models.
+
+The alarm switches on at the tenth consecutive positive 100 ms window and clears at the first negative window. State carries across event boundaries within a recording. An attack counts once if the alarm switches on during its labeled interval. A continuing alarm counts only if it clears and switches on again. A streak can include pre-attack flags. Attacks starting in the first recorded window have no observed prior state and contribute only to the original coverage analysis.
+
+- `analysis/tud/tud_alarm_onsets.csv` reports counts by model and seed. Compare `with_new_alarm` with `eligible` within each seed. The same recordings recur across seeds.
+- `analysis/tud/tud_alarm_onsets_by_run.csv` identifies the family and recording, eligibility, prior alarm state and new activation. For eligible attacks, `first_onset_window` is the one-based index within the attack of the first new activation, blank if none. Values below ten indicate a streak that began before the labeled attack. Ineligible attacks have blank alarm fields.
 
 ## Scripts
 
@@ -67,7 +77,7 @@ For incident scoring, each labeled interval is checked independently for consecu
 | `14_tud_network.py` | TU Delft data: network features per window from the vIED-side capture (SV and GOOSE sequence consistency, ARP, ICMP, SYN); variables that identify the recording are excluded |
 | `15_sensitivity.py` | Controls: random split with the training size of the split by set or run, and LOFO that also drops the attack-free windows of the runs of the held-out scenario |
 | `16_matched_fpr.py` | MSU/ORNL data: the hybrids with Mahalanobis against each of their parts at the same false-positive rate on natural events (retrospective: the matched thresholds use the test events) |
-| `17_incidents.py` | TU Delft data: attacks detected, delay and faults with a false alarm per incident, for alarms that require 0.1 to 3 s of consecutive flagged windows |
+| `17_incidents.py` | TU Delft data: interval coverage and delay at 0.1 to 3 s persistence, plus a retrospective check for new alarm activations at 1 s |
 | `18_goose_audit.py` | Retrospective packet-level diversity and state counter audit of the GOOSE runs in runs.csv |
 
 Code comments are in Spanish.
